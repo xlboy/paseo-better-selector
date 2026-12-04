@@ -10,7 +10,7 @@ export function scrollPlan(mode: Mode, overflow: string, height: number, content
 }
 
 export async function visualPng(parts: HTMLElement[], range: Range | undefined, mode: Mode,
-  background: string, foreground: string, scaleFor: (width: number, height: number) => number) {
+  background: string, foreground: string, scaleFor: (width: number, height: number) => number, clippedNotice: string) {
   const doc = parts[0].ownerDocument;
   const view = doc.defaultView!;
   const host = doc.createElement("div");
@@ -127,7 +127,7 @@ export async function visualPng(parts: HTMLElement[], range: Range | undefined, 
     ctx.fillStyle = foreground;
     ctx.font = "14px sans-serif";
     ctx.textAlign = "center";
-    ctx.fillText("内容较长，已截取前部",w/2,h-19);
+    ctx.fillText(clippedNotice,w/2,h-19);
   }
   return new Promise<Blob>((resolve,reject) => canvas.toBlob(b => b ? resolve(b) : reject(Error("PNG 编码失败")), "image/png"));
 }

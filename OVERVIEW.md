@@ -26,3 +26,5 @@ Open Settings > Plugins > Better Selector to configure:
 - Coexists cleanly with Better Paseo and GenUI without claiming timeline transformers or renderers.
 - All text formatting and PNG rendering happen locally inside the client. No chat content leaves your machine.
 - Floating DOM toolbars operate on Web and Desktop clients; iOS and Android native clients render the settings screen as a safe no-op.
+
+In Settings → Plugins → Better Selector, choose Follow Paseo (Auto), 简体中文, or English. Auto uses Simplified Chinese for Chinese app locales and English otherwise. Changes take effect immediately.

@@ -19,7 +19,7 @@ async function run() {
     await page.locator(".scroll").evaluate(el => {el.scrollTop=100;el.scrollLeft=15});
     for (const mode of ["viewport","expand"]) {
       const result = await page.evaluate(async mode => {
-        const b = await visualPng([document.querySelector("article")],undefined,mode,"white","black",pixelScale);
+        const b = await visualPng([document.querySelector("article")],undefined,mode,"white","black",pixelScale,"Content truncated to fit");
         const reader = new FileReader();
         const url = await new Promise(resolve => {reader.onload=()=>resolve(reader.result); reader.readAsDataURL(b)});
         return {url,bytes:b.size};

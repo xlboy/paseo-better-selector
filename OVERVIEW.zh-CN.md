@@ -26,3 +26,5 @@ Better Selector 为 Paseo 的 AI 回复与 GenUI 卡片提供 Markdown 块级悬
 - 不抢占 Timeline 渲染器，与 Better Paseo、GenUI 等插件无缝共存。
 - 所有文本处理与图片渲染均在本地客户端完成，不会向外部发送任何对话数据。
 - 悬浮交互仅作用于桌面端与网页版渲染层；iOS 与 Android 原生端仅展示设置说明。
+
+在设置 → 插件 → Better Selector 中，可选择跟随 Paseo（自动）、简体中文或 English。默认跟随应用语言，中文环境显示简体中文，其余环境显示英文，切换即时生效。

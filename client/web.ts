@@ -1,3 +1,5 @@
+import type { messages } from "./i18n";
+type Strings = typeof messages.en;
 import { visualPng } from "./screenshot/web";
 import type { QuoteTarget } from "./composer";
 import { Platform } from "react-native";
@@ -320,7 +322,7 @@ function block(e: ElementRef | null, root: ElementRef) {
 function semanticTag(e: ElementRef) {
   return e.getAttribute(marker) || e.tagName.toLowerCase();
 }
-function read(n: NodeRef, r?: RangeRef): Piece | null {
+function read(n: NodeRef, r: RangeRef | undefined, imageLabel: string): Piece | null {
   if (r && !r.intersectsNode(n)) return null;
   const e = el(n);
   if (!e) return null;
@@ -348,7 +350,7 @@ function read(n: NodeRef, r?: RangeRef): Piece | null {
         if (r && !r.intersectsNode(line)) return [];
         const cells = Array.from(line.children).map((cell) => ({
           tag: index ? "td" : "th",
-          children: [read(cell, r)].filter((v): v is Piece => !!v),
+          children: [read(cell, r, imageLabel)].filter((v): v is Piece => !!v),
         }));
         return [{ tag: "tr", children: cells }];
       });
@@ -356,15 +358,15 @@ function read(n: NodeRef, r?: RangeRef): Piece | null {
     }
     const sample = cardCodeBody(e);
     if (sample) {
-      const content = read(sample.body, r);
+      const content = read(sample.body, r, imageLabel);
       return content && { tag: "pre", lang: sample.lang, children: [content] };
     }
   }
   if (!e.matches(blocks) && e.matches(group + "," + code)) {
-    const converted = betterPiece(e, r, read);
+    const converted = betterPiece(e, r, (node, range) => read(node, range, imageLabel));
     if (converted) return converted;
   }
-  if (e.matches(tableFrame)) return betterPiece(e, r, read) ?? null;
+  if (e.matches(tableFrame)) return betterPiece(e, r, (node, range) => read(node, range, imageLabel)) ?? null;
   let tag = semanticTag(e);
   const fence = e.getAttribute("data-paseo-markdown-fence-source");
   if (!r && fence !== null)
@@ -377,14 +379,14 @@ function read(n: NodeRef, r?: RangeRef): Piece | null {
     return {
       tag: "#text",
       text:
-        "[图片 " +
+        "[" + imageLabel + " " +
         (e.getAttribute("alt") ||
           e.getAttribute("data-paseo-markdown-alt") ||
           "") +
         "]",
     };
   const children = Array.from(e.childNodes).flatMap((c) => {
-    const item = read(c, r);
+    const item = read(c, r, imageLabel);
     return item ? [item] : [];
   });
   if (!children.length && tag !== "br") return null;
@@ -508,12 +510,13 @@ async function copyText(value: string) {
   document.addEventListener("copy", onCopy, true);
   try {
     if (!document.execCommand("copy") || !written)
-      throw Error("无法复制，请重试");
+      throw Error("copyFailedRetry");
   } finally {
     document.removeEventListener("copy", onCopy, true);
   }
 }
 type Options = {
+  strings: () => Strings;
   settings: () => Settings;
   append: (target: QuoteTarget, quoted: string) => Promise<boolean>;
   refresh: () => void;
@@ -625,10 +628,13 @@ export function installWeb(opts: Options) {
   let hoverTimer = 0;
   let toastTimer = 0;
   type Tone = "success" | "warn" | "error";
-  function showToast(message: string, tone: Tone) {
+  let lastStrings: Strings | undefined;
+  let toastKey: keyof Strings | undefined;
+  function showToast(message: keyof Strings, tone: Tone) {
     window.clearTimeout(toastTimer);
     status.setAttribute("data-tone", tone);
-    status.textContent = message;
+    toastKey = message;
+    status.textContent = opts.strings()[message];
     const anchor = bar.getBoundingClientRect();
     status.style.left = "8px";
     const badge = status.getBoundingClientRect();
@@ -639,7 +645,7 @@ export function installWeb(opts: Options) {
     status.style.opacity = "1";
     toastTimer = window.setTimeout(() => {
       status.style.opacity = "0";
-      toastTimer = window.setTimeout(() => { status.textContent = ""; }, 150);
+      toastTimer = window.setTimeout(() => { toastKey = undefined; status.textContent = ""; }, 150);
     }, 1600);
   }
   function resetHover() {
@@ -704,13 +710,13 @@ export function installWeb(opts: Options) {
       scope && scope.parts.length > 1
         ? {
             tag: "div",
-            children: scope.parts.flatMap((part) => read(part, snapshot) ?? []),
+            children: scope.parts.flatMap((part) => read(part, snapshot, opts.strings().imagePlaceholder) ?? []),
           }
-        : read(scope?.parts[0] ?? source, snapshot);
+        : read(scope?.parts[0] ?? source, snapshot, opts.strings().imagePlaceholder);
     if (!piece) return;
     const value = plain(piece);
     locked = true;
-    let feedback = "";
+    let feedback: keyof Strings = "actionFailedRetry";
     let tone: Tone = "success";
     try {
       if (key === "screenshot") {
@@ -727,11 +733,11 @@ export function installWeb(opts: Options) {
         const token = (name: string, fallback: string) =>
           rootStyle.getPropertyValue("--colors-" + name).trim() || fallback;
         if (!navigator.clipboard?.write || typeof ClipboardItem === "undefined")
-          throw Error("当前环境无法写入图片剪贴板");
+          throw Error("clipboardUnsupported");
         const png = visualPng(
           (scope?.parts ?? [source]) as unknown as HTMLElement[],
           snapshot as unknown as Range | undefined,
-          opts.settings().screenshotScrollMode, bg, st.color, pixelScale,
+          opts.settings().screenshotScrollMode, bg, st.color, pixelScale, opts.strings().clippedNotice,
         ).catch(() => renderCard<Png>(
           piece,
           Math.max(
@@ -753,25 +759,26 @@ export function installWeb(opts: Options) {
         await navigator.clipboard!.write!([
           new ClipboardItem({ "image/png": png }),
         ]);
-        feedback = "已复制图片";
+        feedback = "copiedImage";
       } else if (key === "quote") {
         const quoted = quote(value);
         try {
           const focused = await opts.append(quoteTarget(source), quoted);
-          feedback = focused ? "已添加引用" : "已添加，请点击输入框";
+          feedback = focused ? "quoteAdded" : "quoteAddedClick";
           if (!focused) tone = "warn";
         } catch {
           tone = "warn";
           await copyText(quoted);
-          feedback = "已复制引用，请粘贴到输入框";
+          feedback = "quoteCopiedFallback";
         }
       } else {
         await copyText(key === "markdown" ? markdown(piece) : value);
-        feedback = "已复制";
+        feedback = "copied";
       }
     } catch (err) {
       tone = "error";
-      feedback = err instanceof Error ? err.message : "操作失败，请重试";
+      feedback = err instanceof Error && err.message === "clipboardUnsupported"
+        ? "clipboardUnsupported" : key === "screenshot" ? "actionFailedRetry" : "copyFailedRetry";
     } finally {
       if (epoch === generation) {
         locked = false;
@@ -782,6 +789,8 @@ export function installWeb(opts: Options) {
   }
   function update() {
     if (disposed) return;
+    const strings = opts.strings();
+    if (toastKey && status.textContent !== strings[toastKey]) status.textContent = strings[toastKey];
     const sel = document.getSelection(),
       selected = !!sel && !sel.isCollapsed;
     if (selected) resetHover();
@@ -838,8 +847,8 @@ export function installWeb(opts: Options) {
     if (!box) return hide();
     const flags = selected ? settings.selectionButtons : settings.hoverButtons;
     const buttons: Array<[string, string]> = [];
-    if (flags.text) buttons.push(["text", "文本"]);
-    if (flags.markdown) buttons.push(["markdown", "Markdown"]);
+    if (flags.text) buttons.push(["text", strings.text]);
+    if (flags.markdown) buttons.push(["markdown", strings.markdown]);
     if (
       !selected && settings.hoverButtons.code &&
       (
@@ -852,9 +861,9 @@ export function installWeb(opts: Options) {
         ) ||
         (source.matches(group) && source.querySelector(code)))
     )
-      buttons.push(["code", "复制代码"]);
-    if (flags.quote) buttons.push(["quote", "引用"]);
-    if (flags.screenshot) buttons.push(["screenshot", "截图"]);
+      buttons.push(["code", strings.code]);
+    if (flags.quote) buttons.push(["quote", strings.quote]);
+    if (flags.screenshot) buttons.push(["screenshot", strings.screenshot]);
     if (!buttons.length) return hide();
     fill.style.opacity = selected ? "0" : "1";
     if (!selected) {
@@ -864,16 +873,19 @@ export function installWeb(opts: Options) {
       fill.style.height = box.bottom - box.top + 8 + "px";
     }
     bindOwner(host);
-    const sig = buttons.map((b) => b[0]).join("|"),
+    const sig = buttons.map(([id]) => id).join("|"),
       key = selected ? sel!.toString() : "";
+    const selectionChanged = source !== active || key !== selectionKey || !!snapshot !== selected;
     if (
-      source !== active ||
+      selectionChanged ||
       sig !== signature ||
-      key !== selectionKey ||
-      !!snapshot !== selected
+      strings !== lastStrings
     ) {
-      epoch++;
-      locked = false;
+      if (selectionChanged || sig !== signature) {
+        epoch++;
+        locked = false;
+      }
+      lastStrings = strings;
       resize.disconnect();
       resize.observe(source);
       bar.replaceChildren();

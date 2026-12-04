@@ -1,32 +1,32 @@
-import { useSettings } from "@getpaseo/plugin/client";
+import { messages, resolveLocale } from "./i18n";
+import { defineTranslations, useTranslation, useSettings } from "@getpaseo/plugin/client";
 import {
   SettingsAction,
   SettingsCard,
   SettingsRow,
   SettingsSection,
   SettingsSwitch,
+  SettingsSelect,
 } from "@getpaseo/plugin/client/ui";
 import { Platform } from "react-native";
 import { defaults, selectorSettings, type Settings } from "../shared/settings";
 
-const actions = [
-  ["text", "文本"],
-  ["markdown", "Markdown"],
-  ["code", "复制代码"],
-  ["quote", "引用"],
-  ["screenshot", "复制截图"],
-] as const;
+const translations = defineTranslations({ resources: messages });
+const actions = ["text", "markdown", "code", "quote", "screenshot"] as const;
 
 export function settingsScreen(onSaved: (values: Settings) => void) {
   return function Preferences() {
     const state = useSettings(selectorSettings);
+    const { locale } = useTranslation(translations);
+    const values = state.status === "ready" ? state.values : defaults;
+    const t = messages[resolveLocale(values.language, locale)];
     if (state.status === "invalid" || state.status === "error") {
       return (
         <SettingsCard>
           <SettingsAction
-            label="无法读取设置"
+            label={t.readError}
             hint={state.error}
-            actionLabel={state.status === "invalid" ? "恢复默认" : "重试"}
+            actionLabel={state.status === "invalid" ? t.reset : t.retry}
             onPress={() =>
               void (state.status === "invalid"
                 ? state.reset().then((ok) => {
@@ -39,36 +39,47 @@ export function settingsScreen(onSaved: (values: Settings) => void) {
       );
     }
     const ready = state.status === "ready";
-    const values = ready ? state.values : defaults;
     const disabled = !ready || state.saving;
     const save = async (next: Settings) => {
       if (ready && (await state.save(next, state.revision))) onSaved(next);
     };
     return (
       <>
+        <SettingsSection title={t.language}>
+          <SettingsCard>
+            <SettingsSelect<Settings["language"]>
+              label={t.interfaceLanguage}
+              hint={t.languageHint}
+              value={values.language}
+              disabled={disabled}
+              options={[{ value: "auto", label: t.auto }, { value: "zh-CN", label: "简体中文" }, { value: "en", label: "English" }]}
+              onValueChange={(language) => void save({ ...values, language })}
+            />
+          </SettingsCard>
+        </SettingsSection>
         {Platform.OS !== "web" && (
           <SettingsCard>
-            <SettingsRow label="悬浮操作适用于网页版和桌面端。" />
+            <SettingsRow label={t.platformHint} />
           </SettingsCard>
         )}
         {(
           [
-            ["hover", "hoverButtons", "块级悬停"],
-            ["selection", "selectionButtons", "划词悬浮条"],
+            ["hover", "hoverButtons", t.hover],
+            ["selection", "selectionButtons", t.selection],
           ] as const
         ).map(([mode, group, title]) => (
           <SettingsSection key={mode} title={title}>
             <SettingsCard>
               <SettingsSwitch
-                label={`启用${title}`}
+                label={t[`enable${mode}`]}
                 value={values[mode]}
                 disabled={disabled}
                 onValueChange={(on) => void save({ ...values, [mode]: on })}
               />
-              {actions.map(([action, label]) => action === "code" && mode === "selection" ? null : (
+              {actions.map((action) => action === "code" && mode === "selection" ? null : (
                 <SettingsSwitch
                   key={action}
-                  label={label}
+                  label={t[action]}
                   value={action === "code" ? values.hoverButtons.code : values[group][action]}
                   disabled={disabled}
                   onValueChange={(on) =>
@@ -82,11 +93,11 @@ export function settingsScreen(onSaved: (values: Settings) => void) {
             </SettingsCard>
           </SettingsSection>
         ))}
-        <SettingsSection title="截图">
+        <SettingsSection title={t.screenshot}>
           <SettingsCard>
             <SettingsSwitch
-              label="截图展开内部纵向滚动区域"
-              hint="开启后展开代码块和表格，过长时截取前部。关闭后保留当前行、列和视口高度。"
+              label={t.expand}
+              hint={t.expandHint}
               value={values.screenshotScrollMode === "expand"}
               disabled={disabled}
               onValueChange={(on) => void save({ ...values, screenshotScrollMode: on ? "expand" : "viewport" })}
@@ -95,7 +106,7 @@ export function settingsScreen(onSaved: (values: Settings) => void) {
         </SettingsSection>
         {state.saveError && (
           <SettingsCard>
-            <SettingsRow label="保存失败" error={state.saveError} />
+            <SettingsRow label={t.saveError} error={state.saveError} />
           </SettingsCard>
         )}
       </>

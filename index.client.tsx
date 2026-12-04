@@ -1,3 +1,4 @@
+import { messages, resolveLocale } from "./client/i18n";
 import { settingsRpc } from "@getpaseo/plugin";
 import type { PluginClientContext } from "@getpaseo/plugin/client";
 import { Platform } from "react-native";
@@ -13,6 +14,7 @@ export default function contribute(client: PluginClientContext) {
   let revision = 0;
   let disposed = false;
   let pending = false;
+  let stopLocaleWatch: (() => void) | undefined;
   let web: ReturnType<typeof installWeb> | undefined;
   const apply = (next: Settings) => {
     if (disposed) return;
@@ -46,6 +48,7 @@ export default function contribute(client: PluginClientContext) {
   });
   if (Platform.OS === "web") {
     web = installWeb({
+      strings: () => messages[resolveLocale(values.language, client.i18n.locale)],
       settings: () => values,
       refresh,
       append: async (target, quoted) => {
@@ -61,10 +64,20 @@ export default function contribute(client: PluginClientContext) {
         }
       },
     });
+    // Outside React the public SDK exposes the current locale as a getter.
+    let locale = client.i18n.locale;
+    const timer = setInterval(() => {
+      const next = client.i18n.locale;
+      if (locale === next) return;
+      locale = next;
+      if (values.language === "auto") web?.update();
+    }, 150);
+    stopLocaleWatch = () => clearInterval(timer);
     refresh();
   }
   return () => {
     disposed = true;
+    stopLocaleWatch?.();
     web?.dispose();
     removeScreen();
   };

@@ -16,6 +16,7 @@ export const selectorSettings = defineSettings({
   scope: "host",
   version: 1,
   schema: z.object({
+    language: z.enum(["auto", "zh-CN", "en"]).default("auto"),
     screenshotScrollMode: z.enum(["expand", "viewport"]).default("expand"),
     hover: enabled,
     selection: enabled,

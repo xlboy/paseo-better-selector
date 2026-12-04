@@ -115,3 +115,6 @@ npm test            # 运行 Markdown 格式化、Composer 定位、Canvas 布�
 ## 📄 License
 
 MIT
+
+In Settings → Plugins → Better Selector, choose Follow Paseo (Auto), 简体中文, or English. Auto uses Simplified Chinese for Chinese app locales and English otherwise. Changes take effect immediately.
+在设置 → 插件 → Better Selector 中，可选择跟随 Paseo（自动）、简体中文或 English。默认跟随应用语言，中文环境显示简体中文，其余环境显示英文，切换即时生效。
