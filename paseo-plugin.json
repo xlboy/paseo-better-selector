@@ -1,0 +1,20 @@
+{
+  "id": "better-selector",
+  "name": "Better Selector",
+  "description": "Hover over Markdown blocks or select chat content to copy text/Markdown/code, quote directly into the composer, or capture 1:1 high-fidelity theme-aware PNG screenshots.",
+  "icon": "assets/icon.png",
+  "media": [
+    "assets/preview-hover.png",
+    "assets/preview-selection.png",
+    "assets/preview-screenshot.png"
+  ],
+  "translations": {
+    "zh-CN": {
+      "name": "Better Selector",
+      "description": "悬停 Markdown 内容块或划词选中对话，一键复制文本/Markdown/代码、直接引用至对话框、或生成 1:1 高保真主题自适应 PNG 截图。"
+    }
+  },
+  "requirements": {
+    "paseo": ">=0.19.0"
+  }
+}
